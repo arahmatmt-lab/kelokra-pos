@@ -18,6 +18,7 @@ import {
   CashShiftRecord,
   Customer,
   ExpenseRecord,
+  ManagedAccount,
   Product,
   ReturnRecord,
   SaleTransaction,
@@ -34,6 +35,7 @@ interface ReportsFinanceViewProps {
   expenses: ExpenseRecord[];
   returns: ReturnRecord[];
   shifts: CashShiftRecord[];
+  cashierAccounts?: ManagedAccount[];
   onAddExpense: (exp: ExpenseRecord) => void;
   onAddCustomer: (cust: Customer) => void;
   onToggleShift: (
@@ -51,12 +53,13 @@ export function ReportsFinanceView({
   expenses,
   returns,
   shifts,
+  cashierAccounts = [],
   onAddExpense,
   onAddCustomer,
   onToggleShift,
 }: ReportsFinanceViewProps) {
   const [reportTab, setReportTab] = useState<
-    "Penjualan" | "Produk" | "Pelanggan" | "Keuangan"
+    "Penjualan" | "Per Kasir" | "Produk" | "Pelanggan" | "Keuangan"
   >("Penjualan");
   const [period, setPeriod] = useState("7 Hari Terakhir");
 
@@ -130,6 +133,44 @@ export function ReportsFinanceView({
     ...dynamicWeeklyChart.map((d) => Math.max(d.sales, d.profit)),
     100000
   );
+
+  // Rekap Performa & Penjualan Per Kasir (Kasir 1, Kasir 2, dst.)
+  const knownCashierNames = Array.from(
+    new Set([
+      ...cashierAccounts.map((a) => a.name.trim()).filter(Boolean),
+      ...completedSales.map((s) => (s.cashierName || "").trim()).filter(Boolean),
+    ])
+  );
+
+  const cashierSummaries = knownCashierNames.map((name, idx) => {
+    const matchedAccount = cashierAccounts.find(
+      (a) => a.name.trim().toLowerCase() === name.toLowerCase()
+    );
+    const txs = completedSales.filter(
+      (s) => (s.cashierName || "").trim().toLowerCase() === name.toLowerCase()
+    );
+    const cashTotal = txs
+      .filter((s) => s.paymentMethod === "Tunai")
+      .reduce((sum, s) => sum + s.grandTotal, 0);
+    const nonCashTotal = txs
+      .filter((s) => s.paymentMethod !== "Tunai")
+      .reduce((sum, s) => sum + s.grandTotal, 0);
+    const discountSum = txs.reduce((sum, s) => sum + s.discountTotal, 0);
+    const grandTotalSum = txs.reduce((sum, s) => sum + s.grandTotal, 0);
+    const netProfitSum = txs.reduce((sum, s) => sum + s.netProfit, 0);
+
+    return {
+      orderLabel: `Kasir ${idx + 1}`,
+      cashierName: name,
+      username: matchedAccount?.username,
+      transactionCount: txs.length,
+      cashTotal,
+      nonCashTotal,
+      discountSum,
+      grandTotalSum,
+      netProfitSum,
+    };
+  });
 
   const handleExportCsv = () => {
     const headers = [
@@ -212,8 +253,16 @@ export function ReportsFinanceView({
             </div>
           </div>
 
-          <div className="flex items-center gap-6 border-b border-slate-200 text-sm font-bold">
-            {(["Penjualan", "Produk", "Pelanggan", "Keuangan"] as const).map(
+          <div className="flex items-center gap-6 border-b border-slate-200 text-sm font-bold overflow-x-auto">
+            {(
+              [
+                "Penjualan",
+                "Per Kasir",
+                "Produk",
+                "Pelanggan",
+                "Keuangan",
+              ] as const
+            ).map(
               (tab) => {
                 const active = reportTab === tab;
                 return (
@@ -313,6 +362,91 @@ export function ReportsFinanceView({
                   </span>
                 </div>
               </div>
+            </div>
+          )}
+
+          {(reportTab === "Penjualan" || reportTab === "Per Kasir") && (
+            <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-emerald-600" />
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-navy-800">
+                      Rekap Penjualan per Kasir (Kasir 1, Kasir 2, dst.)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Perbandingan jumlah transaksi, uang tunai di laci, pembayaran QRIS/Transfer, omzet, dan laba masing-masing kasir
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                  {cashierSummaries.length} Kasir Tercatat
+                </span>
+              </div>
+
+              {cashierSummaries.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">
+                  Belum ada data kasir atau transaksi kasir yang tercatat.
+                </div>
+              ) : (
+                <div className="overflow-x-auto bg-white rounded-xl border border-slate-200/80">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50/80">
+                        <th className="py-2.5 px-3">Urutan</th>
+                        <th className="py-2.5 px-3">Nama Kasir</th>
+                        <th className="py-2.5 px-3">Jumlah Nota</th>
+                        <th className="py-2.5 px-3">Tunai (Masuk Laci)</th>
+                        <th className="py-2.5 px-3">QRIS / Transfer</th>
+                        <th className="py-2.5 px-3">Potongan Diskon</th>
+                        <th className="py-2.5 px-3">Total Penjualan</th>
+                        <th className="py-2.5 px-3">Laba Kotor</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {cashierSummaries.map((c) => (
+                        <tr key={c.cashierName} className="hover:bg-slate-50/80">
+                          <td className="py-3 px-3">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                              {c.orderLabel}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3">
+                            <p className="font-bold text-navy-800">
+                              {c.cashierName}
+                            </p>
+                            {c.username && (
+                              <p className="text-[11px] text-slate-400 font-mono">
+                                @{c.username}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 font-bold text-navy-800">
+                            {c.transactionCount} Transaksi
+                          </td>
+                          <td className="py-3 px-3 font-semibold text-emerald-700">
+                            {formatIDR(c.cashTotal)}
+                          </td>
+                          <td className="py-3 px-3 font-semibold text-sky-700">
+                            {formatIDR(c.nonCashTotal)}
+                          </td>
+                          <td className="py-3 px-3 text-rose-600 font-semibold">
+                            {c.discountSum > 0
+                              ? `-${formatIDR(c.discountSum)}`
+                              : "Rp 0"}
+                          </td>
+                          <td className="py-3 px-3 font-extrabold text-navy-800">
+                            {formatIDR(c.grandTotalSum)}
+                          </td>
+                          <td className="py-3 px-3 font-bold text-emerald-600">
+                            +{formatIDR(c.netProfitSum)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
@@ -655,6 +789,77 @@ export function ReportsFinanceView({
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Rekap Penjualan Per Kasir (Kasir 1, Kasir 2, dst.) */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <Users className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold text-navy-800">
+                  Rekap Penjualan per Kasir (Kasir 1, Kasir 2, dst.)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Pantau berapa transaksi, uang tunai di laci, dan total omzet yang dihasilkan oleh masing-masing kasir
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {cashierSummaries.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+              Belum ada data transaksi kasir yang tercatat.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                    <th className="py-2.5 px-3">Kasir</th>
+                    <th className="py-2.5 px-3">Nama Kasir</th>
+                    <th className="py-2.5 px-3">Jumlah Transaksi</th>
+                    <th className="py-2.5 px-3">Penjualan Tunai (Di Laci)</th>
+                    <th className="py-2.5 px-3">QRIS / Transfer</th>
+                    <th className="py-2.5 px-3">Total Penjualan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {cashierSummaries.map((c) => (
+                    <tr key={c.cashierName} className="hover:bg-slate-50/80">
+                      <td className="py-3 px-3">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700">
+                          {c.orderLabel}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-bold text-navy-800">
+                        {c.cashierName}{" "}
+                        {c.username && (
+                          <span className="text-xs font-normal text-slate-400 font-mono">
+                            (@{c.username})
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 font-bold text-navy-800">
+                        {c.transactionCount} Nota
+                      </td>
+                      <td className="py-3 px-3 font-bold text-emerald-600">
+                        {formatIDR(c.cashTotal)}
+                      </td>
+                      <td className="py-3 px-3 font-semibold text-sky-700">
+                        {formatIDR(c.nonCashTotal)}
+                      </td>
+                      <td className="py-3 px-3 font-extrabold text-navy-800">
+                        {formatIDR(c.grandTotalSum)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* Shift Notes & History Table (Above Daftar Pengeluaran Operasional) */}

@@ -2467,6 +2467,15 @@ export default function KelokraApp() {
                 expenses={expenses}
                 returns={returns}
                 shifts={shifts}
+                cashierAccounts={accounts.filter(
+                  (a) =>
+                    a.role === "CASHIER" &&
+                    (a.parentOwnerId === activeTenantId ||
+                      (!a.parentOwnerId &&
+                        activeAccount?.storeName &&
+                        a.storeName.toLowerCase() ===
+                          activeAccount.storeName.toLowerCase()))
+                )}
                 onAddExpense={(exp) => {
                   setExpenses((prev) => [exp, ...prev]);
                   appendAudit(
