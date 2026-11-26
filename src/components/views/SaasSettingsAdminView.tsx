@@ -32,11 +32,13 @@ import {
   Check,
   MessageSquarePlus,
   Send,
+  Tag,
   X,
 } from "lucide-react";
 import {
   AuditLogEntry,
   DeveloperFeedback,
+  DiscountOption,
   ManagedAccount,
   OwnerAccountMode,
   StoreSettings,
@@ -46,6 +48,7 @@ import {
 import {
   addMonthsToIso,
   formatDateOnly,
+  formatIDR,
   generateId,
   getRemainingTimeInfo,
 } from "@/lib/format";
@@ -62,6 +65,7 @@ interface SaasSettingsAdminViewProps {
   mode:
     | "employees"
     | "payment-methods"
+    | "discounts"
     | "settings"
     | "help"
     | "super-admin"
@@ -184,6 +188,12 @@ export function SaasSettingsAdminView({
   const [chBankName, setChBankName] = useState("");
   const [chAccountNumber, setChAccountNumber] = useState("");
   const [chAccountHolder, setChAccountHolder] = useState("");
+
+  // Owner Discount / Promo management state
+  const [discName, setDiscName] = useState("");
+  const [discType, setDiscType] = useState<"NOMINAL" | "PERCENT">("NOMINAL");
+  const [discValue, setDiscValue] = useState<number>(5000);
+  const [discError, setDiscError] = useState<string | null>(null);
 
   // Super Admin Account Creation Modal
   const [showAccountModal, setShowAccountModal] = useState(false);
@@ -1059,6 +1069,222 @@ export function SaasSettingsAdminView({
   // ============================================================================
   // MODE: METODE PEMBAYARAN (KHUSUS OWNER)
   // ============================================================================
+  const discountOptions = storeSettings.discountOptions || [];
+
+  const handleAddDiscountOption = (e: React.FormEvent) => {
+    e.preventDefault();
+    setDiscError(null);
+    const cleanName = discName.trim();
+    const numericVal = Math.max(0, Number(discValue) || 0);
+
+    if (!cleanName) {
+      setDiscError("Nama diskon atau promo wajib diisi.");
+      return;
+    }
+    if (numericVal <= 0) {
+      setDiscError("Nilai potongan diskon harus lebih dari 0.");
+      return;
+    }
+    if (discType === "PERCENT" && numericVal > 100) {
+      setDiscError("Potongan persentase maksimal 100%.");
+      return;
+    }
+
+    const newDisc: DiscountOption = {
+      id: generateId("disc"),
+      name: cleanName,
+      type: discType,
+      value: numericVal,
+      isActive: true,
+    };
+
+    onUpdateSettings({
+      ...storeSettings,
+      discountOptions: [...discountOptions, newDisc],
+    });
+    setDiscName("");
+    setDiscValue(discType === "PERCENT" ? 10 : 5000);
+  };
+
+  const handleToggleDiscountOption = (id: string) => {
+    onUpdateSettings({
+      ...storeSettings,
+      discountOptions: discountOptions.map((d) =>
+        d.id === id ? { ...d, isActive: !d.isActive } : d
+      ),
+    });
+  };
+
+  const handleDeleteDiscountOption = (id: string) => {
+    onUpdateSettings({
+      ...storeSettings,
+      discountOptions: discountOptions.filter((d) => d.id !== id),
+    });
+  };
+
+  const renderDiscountsEditor = () => (
+    <div className="space-y-5">
+      <form
+        onSubmit={handleAddDiscountOption}
+        className="p-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 space-y-4 text-xs sm:text-sm"
+      >
+        <div className="flex items-center gap-2 font-extrabold text-navy-800">
+          <Tag className="w-4 h-4 text-emerald-600" />
+          <span>Tambah Opsi Diskon / Voucher Baru</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Nama Diskon / Promo
+            </label>
+            <input
+              type="text"
+              required
+              value={discName}
+              onChange={(e) => setDiscName(e.target.value)}
+              placeholder="Contoh: Promo Jumat / Voucher Hemat"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Jenis Potongan
+            </label>
+            <select
+              value={discType}
+              onChange={(e) => {
+                const nextType = e.target.value as "NOMINAL" | "PERCENT";
+                setDiscType(nextType);
+                setDiscValue(nextType === "PERCENT" ? 10 : 5000);
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
+            >
+              <option value="NOMINAL">Nominal Rupiah (Rp)</option>
+              <option value="PERCENT">Persentase (%)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {discType === "PERCENT"
+                ? "Besaran Diskon (%)"
+                : "Nominal Potongan (Rp)"}
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={discType === "PERCENT" ? 100 : undefined}
+              required
+              value={discValue}
+              onChange={(e) => setDiscValue(Math.max(0, Number(e.target.value)))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+        </div>
+
+        {discError && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-600">
+            {discError}
+          </div>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Simpan Diskon ke POS Kasir</span>
+          </button>
+        </div>
+      </form>
+
+      <div className="space-y-3">
+        <h3 className="text-sm font-extrabold text-navy-800">
+          Daftar Diskon yang Tersedia di Layar POS Kasir ({discountOptions.length})
+        </h3>
+        {discountOptions.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+            Belum ada diskon yang diinput Owner. Tambahkan di atas agar muncul pada pilihan diskon di menu POS Kasir.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {discountOptions.map((d) => (
+              <div
+                key={d.id}
+                className="p-4 rounded-2xl border border-slate-200/80 bg-white flex items-center justify-between gap-3"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-extrabold text-navy-800">
+                      {d.name}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        d.isActive
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {d.isActive ? "Aktif di POS" : "Nonaktif"}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-rose-600">
+                    Potongan:{" "}
+                    {d.type === "PERCENT" ? `${d.value}%` : formatIDR(d.value)}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDiscountOption(d.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      d.isActive
+                        ? "border-slate-200 text-slate-600 hover:bg-slate-50"
+                        : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                    }`}
+                  >
+                    {d.isActive ? "Nonaktifkan" : "Aktifkan"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteDiscountOption(d.id)}
+                    title="Hapus Diskon"
+                    className="p-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  if (mode === "discounts") {
+    return (
+      <div className="space-y-6">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-card space-y-6">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-navy-800">
+              Manajemen Diskon &amp; Promo Kasir
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Input pilihan potongan diskon (Nominal Rupiah atau Persen) yang dapat dipilih Kasir pada menu POS.
+            </p>
+          </div>
+
+          {renderDiscountsEditor()}
+        </div>
+      </div>
+    );
+  }
+
   if (mode === "payment-methods") {
     return (
       <div className="space-y-6">

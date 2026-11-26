@@ -531,10 +531,10 @@ export function DashboardView({
               <thead>
                 <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
                   <th className="py-3 px-3">No. Invoice</th>
-                  <th className="py-3 px-3">Pelanggan</th>
                   <th className="py-3 px-3">Kasir</th>
                   <th className="py-3 px-3">Metode</th>
                   <th className="py-3 px-3">Total</th>
+                  <th className="py-3 px-3">Status Diskon</th>
                   <th className="py-3 px-3">Laba (Gross)</th>
                   <th className="py-3 px-3">Status Sinkron</th>
                 </tr>
@@ -544,9 +544,6 @@ export function DashboardView({
                   <tr key={tx.id} className="hover:bg-slate-50/80">
                     <td className="py-3 px-3 font-bold text-navy-800">
                       {tx.invoiceNumber}
-                    </td>
-                    <td className="py-3 px-3 text-slate-700">
-                      {tx.customerName}
                     </td>
                     <td className="py-3 px-3 text-slate-600">
                       {tx.cashierName}
@@ -558,6 +555,24 @@ export function DashboardView({
                     </td>
                     <td className="py-3 px-3 font-bold text-navy-800">
                       {formatIDR(tx.grandTotal)}
+                    </td>
+                    <td className="py-3 px-3">
+                      {tx.discountTotal > 0 ? (
+                        <div className="space-y-0.5">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200/70">
+                            Potongan -{formatIDR(tx.discountTotal)}
+                          </span>
+                          {tx.discountLabel && (
+                            <p className="text-[10px] font-semibold text-slate-500">
+                              {tx.discountLabel}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">
+                          Tanpa Diskon
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-3 font-semibold text-emerald-600">
                       +{formatIDR(tx.netProfit)}

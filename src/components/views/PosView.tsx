@@ -64,7 +64,14 @@ export function PosView({
     useState<string>("Pelanggan Umum");
 
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [cartDiscount, setCartDiscount] = useState<number>(0);
+  const [selectedDiscountId, setSelectedDiscountId] = useState<string>("");
+
+  const activeDiscountOptions = (storeSettings.discountOptions || []).filter(
+    (d) => d.isActive
+  );
+  const selectedDiscountOption = activeDiscountOptions.find(
+    (d) => d.id === selectedDiscountId
+  );
 
   const activeTransferChannels = (storeSettings.transferChannels || []).filter(
     (c) => c.isActive
@@ -185,7 +192,7 @@ export function PosView({
 
   const clearCart = () => {
     setCart([]);
-    setCartDiscount(0);
+    setSelectedDiscountId("");
   };
 
   const subtotal = cart.reduce(
@@ -193,6 +200,16 @@ export function PosView({
       sum + item.product.sellingPrice * item.quantity - item.discount,
     0
   );
+  const cartDiscount = selectedDiscountOption
+    ? selectedDiscountOption.type === "PERCENT"
+      ? Math.round((subtotal * selectedDiscountOption.value) / 100)
+      : selectedDiscountOption.value
+    : 0;
+  const selectedDiscountLabel = selectedDiscountOption
+    ? selectedDiscountOption.type === "PERCENT"
+      ? `${selectedDiscountOption.name} (${selectedDiscountOption.value}%)`
+      : `${selectedDiscountOption.name} (-${formatIDR(selectedDiscountOption.value)})`
+    : undefined;
   const effectiveDiscount = Math.min(clampNonNegative(cartDiscount), subtotal);
   const afterDiscount = Math.max(0, subtotal - effectiveDiscount);
   const taxTotal = storeSettings.enableTax
@@ -211,6 +228,7 @@ export function PosView({
       customerName: selectedCustomer,
       items: cart,
       discount: cartDiscount,
+      discountId: selectedDiscountId,
     };
     setHeldTransactions((prev) => [held, ...prev]);
     clearCart();
@@ -218,7 +236,7 @@ export function PosView({
 
   const handleRecallTransaction = (held: HeldTransaction) => {
     setCart(held.items);
-    setCartDiscount(held.discount);
+    setSelectedDiscountId(held.discountId || "");
     setSelectedCustomer(held.customerName);
     setHeldTransactions((prev) => prev.filter((h) => h.id !== held.id));
     setShowHeldModal(false);
@@ -336,6 +354,9 @@ export function PosView({
       })),
       subtotal,
       discountTotal: effectiveDiscount,
+      ...(effectiveDiscount > 0 && selectedDiscountLabel
+        ? { discountLabel: selectedDiscountLabel }
+        : {}),
       taxTotal,
       grandTotal,
       totalHpp,
@@ -617,38 +638,33 @@ export function PosView({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 my-3">
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1.5">
-              <UserCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <div className="my-3 space-y-1.5">
+            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+              <Tag className="w-4 h-4 text-emerald-600 shrink-0" />
               <select
-                value={selectedCustomer}
-                onChange={(e) => setSelectedCustomer(e.target.value)}
-                aria-label="Pilih Pelanggan"
+                value={selectedDiscountId}
+                onChange={(e) => setSelectedDiscountId(e.target.value)}
+                aria-label="Pilih Diskon Transaksi"
                 className="bg-transparent text-xs font-semibold text-navy-800 w-full focus:outline-none"
               >
-                <option value="Pelanggan Umum">Pelanggan Umum</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name}
+                <option value="">Tanpa Diskon</option>
+                {activeDiscountOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.name} (
+                    {opt.type === "PERCENT"
+                      ? `-${opt.value}%`
+                      : `-${formatIDR(opt.value)}`}
+                    )
                   </option>
                 ))}
               </select>
             </div>
-
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1.5">
-              <Tag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <select
-                value={cartDiscount}
-                onChange={(e) => setCartDiscount(Number(e.target.value))}
-                aria-label="Pilih Diskon Transaksi"
-                className="bg-transparent text-xs font-semibold text-navy-800 w-full focus:outline-none"
-              >
-                <option value={0}>Tanpa Diskon</option>
-                <option value={2000}>Diskon Rp 2.000</option>
-                <option value={5000}>Voucher Rp 5.000</option>
-                <option value={10000}>Promo Rp 10.000</option>
-              </select>
-            </div>
+            {activeDiscountOptions.length === 0 && (
+              <p className="text-[11px] text-slate-400 px-1">
+                Belum ada opsi diskon. Owner dapat menambahkan diskon di menu{" "}
+                <b>Diskon &amp; Promo</b>.
+              </p>
+            )}
           </div>
 
           <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto pr-1">

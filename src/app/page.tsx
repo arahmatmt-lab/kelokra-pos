@@ -30,6 +30,7 @@ import {
   Download,
   MessageSquarePlus,
   MessageCircle,
+  Tag,
 } from "lucide-react";
 import {
   AuditLogEntry,
@@ -1869,6 +1870,12 @@ export default function KelokraApp() {
       roles: ["OWNER"],
     },
     {
+      id: "discounts",
+      label: "Diskon & Promo",
+      icon: Tag,
+      roles: ["OWNER"],
+    },
+    {
       id: "employees",
       label: "Daftar Akun",
       icon: UserCog,
@@ -2475,7 +2482,7 @@ export default function KelokraApp() {
                   setCustomers((prev) => [cust, ...prev]);
                   showToast(`Pelanggan "${cust.name}" berhasil ditambahkan!`);
                 }}
-                onToggleShift={(cashAmount, notes) => {
+                onToggleShift={(cashAmount, notes, shiftName) => {
                   const openShift = shifts.find((s) => s.status === "OPEN");
                   if (openShift) {
                     const diff = cashAmount - openShift.expectedCash;
@@ -2484,6 +2491,7 @@ export default function KelokraApp() {
                         s.id === openShift.id
                           ? {
                               ...s,
+                              ...(shiftName ? { shiftName } : {}),
                               status: "CLOSED",
                               closedAt: `${new Date().toLocaleDateString(
                                 "id-ID"
@@ -2498,15 +2506,20 @@ export default function KelokraApp() {
                     appendAudit(
                       "SHIFT_CLOSED",
                       "Cash Shift",
-                      `Menutup shift kasir dengan kas akhir ${formatIDR(
+                      `Menutup ${
+                        shiftName || openShift.shiftName || "shift kasir"
+                      } dengan kas akhir ${formatIDR(
                         cashAmount
-                      )} (Selisih: ${formatIDR(diff)}).`
+                      )} (Penjualan di laci: ${formatIDR(
+                        openShift.cashSales
+                      )}, Selisih: ${formatIDR(diff)}).`
                     );
                     showToast("Shift kasir berhasil ditutup!");
                   } else {
                     setShifts((prev) => [
                       {
                         id: generateId("shift"),
+                        shiftName: shiftName || "Shift Pagi",
                         cashierName: currentUserName,
                         openedAt: `${new Date().toLocaleDateString(
                           "id-ID"
@@ -2522,11 +2535,13 @@ export default function KelokraApp() {
                     appendAudit(
                       "SHIFT_OPENED",
                       "Cash Shift",
-                      `Membuka shift baru dengan modal kas awal ${formatIDR(
-                        cashAmount
-                      )}.`
+                      `Membuka ${
+                        shiftName || "Shift Baru"
+                      } dengan modal kas awal ${formatIDR(cashAmount)}.`
                     );
-                    showToast("Shift kasir baru berhasil dibuka!");
+                    showToast(
+                      `${shiftName || "Shift kasir"} baru berhasil dibuka!`
+                    );
                   }
                 }}
               />
@@ -2534,6 +2549,7 @@ export default function KelokraApp() {
 
           {((activeMenu === "employees" && currentRole === "OWNER") ||
             (activeMenu === "payment-methods" && currentRole === "OWNER") ||
+            (activeMenu === "discounts" && currentRole === "OWNER") ||
             (activeMenu === "settings" && currentRole !== "CASHIER") ||
             activeMenu === "help" ||
             (activeMenu === "super-admin" && currentRole === "SUPER_ADMIN") ||

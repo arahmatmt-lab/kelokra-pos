@@ -33,7 +33,16 @@ export interface HeldTransaction {
   customerName: string;
   items: CartItem[];
   discount: number;
+  discountId?: string;
   note?: string;
+}
+
+export interface DiscountOption {
+  id: string;
+  name: string;
+  type: "NOMINAL" | "PERCENT";
+  value: number;
+  isActive: boolean;
 }
 
 export interface SaleItemSnapshot {
@@ -59,6 +68,7 @@ export interface SaleTransaction {
   items: SaleItemSnapshot[];
   subtotal: number;
   discountTotal: number;
+  discountLabel?: string;
   taxTotal: number;
   grandTotal: number;
   totalHpp: number;
@@ -155,6 +165,7 @@ export interface ExpenseRecord {
 
 export interface CashShiftRecord {
   id: string;
+  shiftName?: string;
   cashierName: string;
   openedAt: string;
   closedAt?: string;
@@ -239,6 +250,7 @@ export interface StoreSettings {
   qrisMerchantName: string;
   qrisImageDataUrl: string;
   transferChannels: TransferPaymentChannel[];
+  discountOptions?: DiscountOption[];
 }
 
 export interface DeveloperFeedback {

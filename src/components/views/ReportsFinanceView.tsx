@@ -36,7 +36,11 @@ interface ReportsFinanceViewProps {
   shifts: CashShiftRecord[];
   onAddExpense: (exp: ExpenseRecord) => void;
   onAddCustomer: (cust: Customer) => void;
-  onToggleShift: (openingOrClosingCash: number, notes: string) => void;
+  onToggleShift: (
+    openingOrClosingCash: number,
+    notes: string,
+    shiftName?: string
+  ) => void;
 }
 
 export function ReportsFinanceView({
@@ -73,6 +77,7 @@ export function ReportsFinanceView({
   const [showShiftModal, setShowShiftModal] = useState(false);
   const [shiftCashAmount, setShiftCashAmount] = useState(500000);
   const [shiftNotes, setShiftNotes] = useState("Setoran kas kasir");
+  const [shiftNameInput, setShiftNameInput] = useState("Shift Pagi");
 
   // Perhitungan 100% dari data riil (tanpa angka dummy)
   const completedSales = sales.filter((s) => s.status === "COMPLETED");
@@ -542,6 +547,12 @@ export function ReportsFinanceView({
                   setShiftCashAmount(
                     activeShift ? activeShift.expectedCash : 500000
                   );
+                  setShiftNotes(
+                    activeShift?.notes || "Setoran kas kasir"
+                  );
+                  setShiftNameInput(
+                    activeShift?.shiftName || "Shift Pagi"
+                  );
                   setShowShiftModal(true);
                 }}
                 className={`px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm ${
@@ -550,30 +561,58 @@ export function ReportsFinanceView({
                     : "bg-emerald-500 hover:bg-emerald-600"
                 }`}
               >
-                {activeShift ? "Tutup Shift Sekarang" : "Buka Shift Baru"}
+                {activeShift ? "Ganti / Tutup Shift" : "Buka Shift Baru"}
               </button>
             </div>
 
             {activeShift ? (
-              <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 grid grid-cols-3 gap-3 text-xs">
-                <div>
-                  <p className="text-slate-500">Kasir Bertugas</p>
-                  <p className="font-extrabold text-navy-800 text-sm mt-0.5">
-                    {activeShift.cashierName}
-                  </p>
+              <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-emerald-200/70">
+                  <div>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500 text-white mr-2">
+                      {activeShift.shiftName || "Shift Aktif"}
+                    </span>
+                    <span className="font-bold text-navy-800">
+                      Kasir: {activeShift.cashierName}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 font-semibold">
+                    Mulai: {activeShift.openedAt}
+                  </span>
                 </div>
-                <div>
-                  <p className="text-slate-500">Saldo Kas Awal</p>
-                  <p className="font-extrabold text-navy-800 text-sm mt-0.5">
-                    {formatIDR(activeShift.openingCash)}
-                  </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-2.5 rounded-xl bg-white/80 border border-emerald-200/60">
+                    <p className="text-slate-500 text-[11px]">
+                      Modal Kas Awal di Laci
+                    </p>
+                    <p className="font-extrabold text-navy-800 text-sm mt-0.5">
+                      {formatIDR(activeShift.openingCash)}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-white/80 border border-emerald-200/60">
+                    <p className="text-slate-500 text-[11px]">
+                      Penjualan Masuk di Laci
+                    </p>
+                    <p className="font-extrabold text-emerald-600 text-sm mt-0.5">
+                      +{formatIDR(activeShift.cashSales)}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-emerald-600 text-white">
+                    <p className="text-emerald-100 text-[11px]">
+                      Total Uang di Laci Sekarang
+                    </p>
+                    <p className="font-extrabold text-sm mt-0.5">
+                      {formatIDR(activeShift.expectedCash)}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-slate-500">Kas Diharapkan</p>
-                  <p className="font-extrabold text-emerald-700 text-sm mt-0.5">
-                    {formatIDR(activeShift.expectedCash)}
+
+                {activeShift.notes && (
+                  <p className="text-[11px] text-slate-600">
+                    <b>Catatan Shift:</b> {activeShift.notes}
                   </p>
-                </div>
+                )}
               </div>
             ) : (
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
@@ -616,6 +655,117 @@ export function ReportsFinanceView({
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Shift Notes & History Table (Above Daftar Pengeluaran Operasional) */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-extrabold text-navy-800">
+                Catatan &amp; Riwayat Shift Kasir
+              </h3>
+              <p className="text-xs text-slate-500">
+                Rekap tanggal, nama shift, catatan shift, nama kasir, jam operasional, serta rincian modal awal &amp; penjualan di laci
+              </p>
+            </div>
+          </div>
+
+          {shifts.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+              Belum ada catatan shift kasir. Klik <b>Buka Shift Baru</b> di atas untuk mulai mencatat shift.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                    <th className="py-2.5 px-3">Tanggal</th>
+                    <th className="py-2.5 px-3">Nama Shift &amp; Catatan</th>
+                    <th className="py-2.5 px-3">Nama Kasir</th>
+                    <th className="py-2.5 px-3">Jam</th>
+                    <th className="py-2.5 px-3">Modal Awal Laci</th>
+                    <th className="py-2.5 px-3">Penjualan di Laci</th>
+                    <th className="py-2.5 px-3">Total Nominal di Laci</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {shifts.map((sh) => {
+                    const openParts = (sh.openedAt || "").split(" ");
+                    const dateStr = openParts[0] || "-";
+                    const openTimeStr = openParts.slice(1).join(" ") || "-";
+                    const closeParts = (sh.closedAt || "").split(" ");
+                    const closeTimeStr =
+                      closeParts.length > 1
+                        ? closeParts.slice(1).join(" ")
+                        : sh.closedAt || "";
+                    const totalDrawer =
+                      sh.status === "CLOSED" && sh.closingCash !== undefined
+                        ? sh.closingCash
+                        : sh.expectedCash;
+
+                    return (
+                      <tr key={sh.id} className="hover:bg-slate-50/80">
+                        <td className="py-3 px-3 text-xs text-slate-500 font-semibold whitespace-nowrap">
+                          {dateStr}
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="space-y-0.5">
+                            <span className="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold bg-emerald-50 text-emerald-700">
+                              {sh.shiftName || "Shift Kasir"}
+                            </span>
+                            <p className="text-xs text-slate-600">
+                              {sh.notes || "-"}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 font-bold text-navy-800">
+                          {sh.cashierName}
+                        </td>
+                        <td className="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">
+                          {sh.status === "OPEN" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                              {openTimeStr} — Aktif
+                            </span>
+                          ) : (
+                            <span>
+                              {openTimeStr} — {closeTimeStr || "Selesai"}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 font-semibold text-slate-700">
+                          {formatIDR(sh.openingCash)}
+                        </td>
+                        <td className="py-3 px-3 font-bold text-emerald-600">
+                          +{formatIDR(sh.cashSales)}
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="space-y-0.5">
+                            <p className="font-extrabold text-navy-800">
+                              {formatIDR(totalDrawer)}
+                            </p>
+                            {sh.status === "CLOSED" &&
+                              sh.difference !== undefined &&
+                              sh.difference !== 0 && (
+                                <p
+                                  className={`text-[10px] font-bold ${
+                                    sh.difference > 0
+                                      ? "text-emerald-600"
+                                      : "text-rose-600"
+                                  }`}
+                                >
+                                  Selisih: {sh.difference > 0 ? "+" : ""}
+                                  {formatIDR(sh.difference)}
+                                </p>
+                              )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* Expenses Table */}
@@ -772,7 +922,9 @@ export function ReportsFinanceView({
             <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-lg font-extrabold text-navy-800">
-                  {activeShift ? "Tutup Shift Kasir" : "Buka Shift Kasir Baru"}
+                  {activeShift
+                    ? "Ganti / Tutup Shift Kasir"
+                    : "Buka Shift Kasir Baru"}
                 </h3>
                 <button
                   onClick={() => setShowShiftModal(false)}
@@ -781,10 +933,41 @@ export function ReportsFinanceView({
                   <X className="w-5 h-5" />
                 </button>
               </div>
+
+              {activeShift && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5 text-xs">
+                  <p className="font-extrabold text-navy-800">
+                    Ringkasan Penjualan di Laci ({activeShift.shiftName || "Shift Aktif"} — {activeShift.cashierName})
+                  </p>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Modal Kas Awal di Laci:</span>
+                    <span className="font-bold text-navy-800">
+                      {formatIDR(activeShift.openingCash)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Penjualan Masuk di Laci (Shift Ini):</span>
+                    <span className="font-bold text-emerald-600">
+                      +{formatIDR(activeShift.cashSales)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-1.5 border-t border-emerald-200/80 font-extrabold text-navy-800">
+                    <span>Total Uang Seharusnya di Laci:</span>
+                    <span className="text-emerald-700">
+                      {formatIDR(activeShift.expectedCash)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  onToggleShift(clampNonNegative(Number(shiftCashAmount)), shiftNotes);
+                  onToggleShift(
+                    clampNonNegative(Number(shiftCashAmount)),
+                    shiftNotes.trim() || "Setoran kas kasir",
+                    shiftNameInput.trim() || "Shift Pagi"
+                  );
                   setShowShiftModal(false);
                 }}
                 className="space-y-3.5 text-sm"
@@ -792,7 +975,7 @@ export function ReportsFinanceView({
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
                     {activeShift
-                      ? "Uang Kas Aktual di Laci (Rp)"
+                      ? "Uang Kas Aktual di Laci Saat Ganti/Tutup Shift (Rp)"
                       : "Modal Kas Awal di Laci (Rp)"}
                   </label>
                   <input
@@ -800,7 +983,9 @@ export function ReportsFinanceView({
                     min={0}
                     required
                     value={shiftCashAmount}
-                    onChange={(e) => setShiftCashAmount(clampNonNegative(Number(e.target.value)))}
+                    onChange={(e) =>
+                      setShiftCashAmount(clampNonNegative(Number(e.target.value)))
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold"
                   />
                 </div>
@@ -810,8 +995,23 @@ export function ReportsFinanceView({
                   </label>
                   <input
                     type="text"
+                    required
                     value={shiftNotes}
                     onChange={(e) => setShiftNotes(e.target.value)}
+                    placeholder="Contoh: Setoran kas kasir / ganti shift"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Nama Shift
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={shiftNameInput}
+                    onChange={(e) => setShiftNameInput(e.target.value)}
+                    placeholder="Contoh: Shift Pagi / Shift 1 / Shift Malam"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200"
                   />
                 </div>

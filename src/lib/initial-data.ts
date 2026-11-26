@@ -59,6 +59,7 @@ export const INITIAL_STORE_SETTINGS: StoreSettings = {
   qrisMerchantName: "",
   qrisImageDataUrl: "",
   transferChannels: [],
+  discountOptions: [],
 };
 
 export const HOURLY_SALES_CHART = [

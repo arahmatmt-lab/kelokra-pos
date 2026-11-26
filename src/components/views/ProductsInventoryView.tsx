@@ -578,7 +578,7 @@ export function ProductsInventoryView({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">
-                      Harga Beli / HPP (Rp)
+                      Harga beli/modal (Rp)
                     </label>
                     <input
                       type="number"
