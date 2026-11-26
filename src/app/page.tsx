@@ -1917,7 +1917,7 @@ export default function KelokraApp() {
     <div className="min-h-screen flex bg-[#F8FAFC] text-[#0F2933]">
       {/* SIDEBAR NAVIGATION — Deep Navy #0F2933 with KELOKRA Logo */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#0F2933] text-white flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`print:hidden no-print fixed inset-y-0 left-0 z-40 w-64 bg-[#0F2933] text-white flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -2078,7 +2078,7 @@ export default function KelokraApp() {
       {/* MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* TOP HEADER BAR */}
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <header className="print:hidden no-print sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 flex-1 max-w-md">
             <button
               onClick={() => setMobileMenuOpen(true)}

@@ -222,7 +222,7 @@ export function ReportsFinanceView({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="print:hidden no-print flex flex-wrap items-center gap-2.5">
               <select
                 value={period}
                 onChange={(e) => setPeriod(e.target.value)}
