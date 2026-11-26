@@ -697,45 +697,50 @@ export function ProductsInventoryView({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Stok Saat Ini
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      required
-                      value={prodStock}
-                      onChange={(e) => setProdStock(clampNonNegative(Math.floor(Number(e.target.value))))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                    />
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Stok Saat Ini
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        required
+                        value={prodStock}
+                        onChange={(e) => setProdStock(clampNonNegative(Math.floor(Number(e.target.value))))}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Batas Peringatan Habis
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        required
+                        value={prodMinStock}
+                        onChange={(e) => setProdMinStock(clampNonNegative(Math.floor(Number(e.target.value))))}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Satuan
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={prodUnit}
+                        onChange={(e) => setProdUnit(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Stok Minimum
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      required
-                      value={prodMinStock}
-                      onChange={(e) => setProdMinStock(clampNonNegative(Math.floor(Number(e.target.value))))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Satuan
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={prodUnit}
-                      onChange={(e) => setProdUnit(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    * <b>Batas Peringatan Habis</b>: Saat sisa stok turun menyentuh angka ini, sistem otomatis memberi peringatan bahwa stok hampir habis.
+                  </p>
                 </div>
 
                 {formError && (
@@ -782,13 +787,13 @@ export function ProductsInventoryView({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-card">
             <p className="text-xs font-medium text-slate-500">
-              Total Valuasi Persediaan (HPP)
+              Total Nilai Modal Stok Barang
             </p>
             <p className="text-2xl font-extrabold text-navy-800 mt-1">
               {formatIDR(totalValuation)}
             </p>
             <p className="text-xs text-emerald-600 font-semibold mt-1">
-              Metode Average Cost
+              Berdasarkan Harga Beli / Modal
             </p>
           </div>
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-card">
@@ -808,13 +813,13 @@ export function ProductsInventoryView({
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-card flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-slate-500">
-                Peringatan Stok Minimum
+                Peringatan Stok Hampir Habis
               </p>
               <p className="text-2xl font-extrabold text-amber-600 mt-1">
                 {lowStockList.length} Produk
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                Perlu perhatian restock
+                Perlu diisi ulang (restock)
               </p>
             </div>
             <button
@@ -837,10 +842,10 @@ export function ProductsInventoryView({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold text-navy-800">
-                Saldo Stok & Batas Minimum
+                Saldo Stok & Batas Peringatan Habis
               </h2>
               <p className="text-xs text-slate-500">
-                Setiap perubahan stok tercatat otomatis di tabel Stock Movements
+                Setiap perubahan stok tercatat otomatis di riwayat keluar-masuk barang
               </p>
             </div>
           </div>
@@ -856,9 +861,9 @@ export function ProductsInventoryView({
                   <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
                     <th className="py-3 px-3">Produk</th>
                     <th className="py-3 px-3">SKU / Barcode</th>
-                    <th className="py-3 px-3">HPP / Unit</th>
-                    <th className="py-3 px-3">Stok Sistem</th>
-                    <th className="py-3 px-3">Batas Min</th>
+                    <th className="py-3 px-3">Harga Beli / Modal</th>
+                    <th className="py-3 px-3">Stok Saat Ini</th>
+                    <th className="py-3 px-3">Batas Peringatan Habis</th>
                     <th className="py-3 px-3">Status</th>
                     <th className="py-3 px-3">Aksi Cepat</th>
                   </tr>

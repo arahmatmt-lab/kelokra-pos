@@ -478,7 +478,7 @@ export function DashboardView({
                 <div className="flex items-center gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                   <span className="text-xs font-semibold text-amber-900">
-                    {lowStockProducts.length} produk mendekati stok minimum
+                    {lowStockProducts.length} produk hampir habis (perlu isi stok)
                   </span>
                 </div>
                 <span className="text-xs font-bold text-amber-700 underline">
