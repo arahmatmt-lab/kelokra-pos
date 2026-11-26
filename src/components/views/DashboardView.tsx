@@ -16,7 +16,6 @@ import {
 import { Product, SaleTransaction, UserRole } from "@/types/nextpos";
 import { HOURLY_SALES_CHART } from "@/lib/initial-data";
 import { formatIDR } from "@/lib/format";
-import { ProductVisual } from "@/components/ProductVisual";
 
 interface DashboardViewProps {
   userName: string;
@@ -453,17 +452,12 @@ export function DashboardView({
                     >
                       {idx + 1}
                     </span>
-                    <ProductVisual
-                      imageKey={item.image}
-                      name={item.name}
-                      size="sm"
-                    />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-navy-800 truncate">
                         {item.name}
                       </p>
                       <p className="text-xs text-slate-500 font-medium">
-                        {item.soldCount} {item.unit} terjual •{" "}
+                        {item.category || "Umum"} • {item.soldCount} {item.unit} terjual •{" "}
                         <span className="text-emerald-600 font-semibold">
                           {formatIDR(item.sellingPrice)}
                         </span>

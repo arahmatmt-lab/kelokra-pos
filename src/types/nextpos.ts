@@ -2,7 +2,7 @@ export type UserRole = "OWNER" | "CASHIER" | "SUPER_ADMIN";
 
 export type PaymentMethod = "Tunai" | "QRIS" | "M-Banking / E-Wallet";
 
-export type ProductCategory = "Minuman" | "Makanan" | "Snack" | "Lainnya";
+export type ProductCategory = string;
 
 export interface Product {
   id: string;

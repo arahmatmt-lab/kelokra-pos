@@ -35,7 +35,6 @@ import {
 } from "@/types/nextpos";
 import { formatIDR, generateId } from "@/lib/format";
 import { clampNonNegative, copyTextSafe, escapeHtml } from "@/lib/security";
-import { ProductVisual } from "@/components/ProductVisual";
 
 interface PosViewProps {
   tenantId?: string;
@@ -138,10 +137,9 @@ export function PosView({
 
   const categories: ("Semua" | ProductCategory)[] = [
     "Semua",
-    "Minuman",
-    "Makanan",
-    "Snack",
-    "Lainnya",
+    ...Array.from(
+      new Set(products.map((p) => p.category?.trim()).filter(Boolean))
+    ),
   ];
 
   const filteredProducts = products.filter((p) => {
@@ -585,16 +583,16 @@ export function PosView({
                   )}
 
                   <div>
-                    <ProductVisual
-                      imageKey={product.image}
-                      name={product.name}
-                      size="md"
-                    />
-                    <div className="mt-3">
-                      <h3 className="text-sm font-bold text-navy-800 group-hover:text-emerald-700 transition line-clamp-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">
+                        {product.category || "Umum"}
+                      </span>
+                    </div>
+                    <div className="mt-2">
+                      <h3 className="text-sm font-bold text-navy-800 group-hover:text-emerald-700 transition line-clamp-2">
                         {product.name}
                       </h3>
-                      <p className="text-sm font-extrabold text-navy-800 mt-0.5">
+                      <p className="text-sm font-extrabold text-navy-800 mt-1">
                         {formatIDR(product.sellingPrice)}
                       </p>
                     </div>
@@ -684,11 +682,6 @@ export function PosView({
                   className="py-3 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <ProductVisual
-                      imageKey={item.product.image}
-                      name={item.product.name}
-                      size="sm"
-                    />
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-navy-800 truncate">
                         {item.product.name}{" "}

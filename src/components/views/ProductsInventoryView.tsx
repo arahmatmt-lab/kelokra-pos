@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Plus,
   Search,
@@ -27,7 +27,6 @@ import {
 } from "@/types/nextpos";
 import { formatIDR, generateId } from "@/lib/format";
 import { clampNonNegative, clampPositiveInt } from "@/lib/security";
-import { ProductVisual } from "@/components/ProductVisual";
 
 interface ProductsInventoryViewProps {
   mode: "products" | "inventory" | "purchases";
@@ -76,13 +75,70 @@ export function ProductsInventoryView({
   const [prodName, setProdName] = useState("");
   const [prodSku, setProdSku] = useState("");
   const [prodBarcode, setProdBarcode] = useState("");
-  const [prodCategory, setProdCategory] = useState<ProductCategory>("Minuman");
+  const [prodCategory, setProdCategory] = useState<ProductCategory>("");
+  const [manualCategoryInput, setManualCategoryInput] = useState("");
+  const [customCategories, setCustomCategories] = useState<string[]>([]);
   const [prodPurchasePrice, setProdPurchasePrice] = useState(5000);
   const [prodSellingPrice, setProdSellingPrice] = useState(10000);
   const [prodStock, setProdStock] = useState(50);
   const [prodMinStock, setProdMinStock] = useState(10);
   const [prodUnit, setProdUnit] = useState("pcs");
-  const [prodImage, setProdImage] = useState("coffee");
+  const [prodImage, setProdImage] = useState("bag");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(
+        `kelokra_custom_categories_v1_${tenantId}`
+      );
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setCustomCategories(
+            parsed.map((c) => String(c).trim()).filter(Boolean)
+          );
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [tenantId]);
+
+  const availableCategories = Array.from(
+    new Set([
+      ...customCategories,
+      ...products.map((p) => p.category?.trim()).filter(Boolean),
+    ])
+  );
+
+  const registerCustomCategory = (catName: string) => {
+    const clean = catName.trim();
+    if (!clean) return;
+    setCustomCategories((prev) => {
+      const exists = prev.some((c) => c.toLowerCase() === clean.toLowerCase());
+      const next = exists ? prev : [...prev, clean];
+      try {
+        window.localStorage.setItem(
+          `kelokra_custom_categories_v1_${tenantId}`,
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleAddManualCategory = () => {
+    const clean = manualCategoryInput.trim();
+    if (!clean) return;
+    registerCustomCategory(clean);
+    const matchingExisting = availableCategories.find(
+      (c) => c.toLowerCase() === clean.toLowerCase()
+    );
+    setProdCategory(matchingExisting || clean);
+    setManualCategoryInput("");
+    setFormError(null);
+  };
 
   // Stok Opname Modal
   const [showOpnameModal, setShowOpnameModal] = useState(false);
@@ -129,13 +185,14 @@ export function ProductsInventoryView({
     setProdName("");
     setProdSku(`PRD-${Math.floor(100 + Math.random() * 900)}`);
     setProdBarcode(`899100210${Math.floor(100 + Math.random() * 899)}`);
-    setProdCategory("Minuman");
+    setProdCategory(availableCategories[0] || "");
+    setManualCategoryInput("");
     setProdPurchasePrice(5000);
     setProdSellingPrice(10000);
     setProdStock(50);
     setProdMinStock(10);
     setProdUnit("pcs");
-    setProdImage("coffee");
+    setProdImage("bag");
     setShowProductModal(true);
   };
 
@@ -146,12 +203,13 @@ export function ProductsInventoryView({
     setProdSku(p.sku);
     setProdBarcode(p.barcode);
     setProdCategory(p.category);
+    setManualCategoryInput("");
     setProdPurchasePrice(p.purchasePrice);
     setProdSellingPrice(p.sellingPrice);
     setProdStock(p.stock);
     setProdMinStock(p.minStock);
     setProdUnit(p.unit);
-    setProdImage(p.image);
+    setProdImage(p.image || "bag");
     setShowProductModal(true);
   };
 
@@ -159,6 +217,14 @@ export function ProductsInventoryView({
     e.preventDefault();
     if (!prodName.trim() || !prodSku.trim()) {
       setFormError("Nama produk dan SKU wajib diisi.");
+      return;
+    }
+
+    const finalCategory = (manualCategoryInput.trim() || prodCategory.trim());
+    if (!finalCategory) {
+      setFormError(
+        "Silakan pilih kategori atau ketik kategori baru pada kolom input kategori manual."
+      );
       return;
     }
 
@@ -174,24 +240,27 @@ export function ProductsInventoryView({
       return;
     }
 
+    registerCustomCategory(finalCategory);
+
     const newProd: Product = {
       id: editingProduct ? editingProduct.id : generateId("prod"),
       tenantId,
       name: prodName.trim(),
       sku: prodSku.trim().toUpperCase(),
       barcode: prodBarcode.trim(),
-      category: prodCategory,
+      category: finalCategory,
       purchasePrice: clampNonNegative(Number(prodPurchasePrice)),
       sellingPrice: clampNonNegative(Number(prodSellingPrice)),
       stock: clampNonNegative(Math.floor(Number(prodStock))),
       minStock: clampNonNegative(Math.floor(Number(prodMinStock))),
       unit: prodUnit,
-      image: prodImage,
+      image: prodImage || "bag",
       soldCount: editingProduct ? editingProduct.soldCount : 0,
       isActive: true,
     };
 
     onSaveProduct(newProd, !editingProduct);
+    setManualCategoryInput("");
     setShowProductModal(false);
   };
 
@@ -350,9 +419,7 @@ export function ProductsInventoryView({
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-b border-slate-100 pb-4">
             <div className="flex items-center gap-2 overflow-x-auto">
-              {(
-                ["Semua", "Minuman", "Makanan", "Snack", "Lainnya"] as const
-              ).map((cat) => {
+              {(["Semua", ...availableCategories] as string[]).map((cat) => {
                 const active = selectedCategory === cat;
                 return (
                   <button
@@ -411,23 +478,25 @@ export function ProductsInventoryView({
                     className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-card hover:shadow-md transition flex flex-col justify-between"
                   >
                     <div>
-                      <ProductVisual
-                        imageKey={product.image}
-                        name={product.name}
-                        size="lg"
-                      />
-                      <div className="mt-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">
+                          {product.category || "Umum"}
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-400">
+                          {product.sku}
+                        </span>
+                      </div>
+                      <div className="mt-3">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-sm font-bold text-navy-800 line-clamp-1">
+                          <h3 className="text-sm font-bold text-navy-800 line-clamp-2">
                             {product.name}
                           </h3>
                         </div>
-                        <p className="text-base font-extrabold text-navy-800 mt-0.5">
+                        <p className="text-base font-extrabold text-navy-800 mt-1">
                           {formatIDR(product.sellingPrice)}
                         </p>
                         <p className="text-[11px] text-slate-400 mt-0.5">
-                          HPP: {formatIDR(product.purchasePrice)} • SKU:{" "}
-                          {product.sku}
+                          Harga beli/modal: {formatIDR(product.purchasePrice)}
                         </p>
                       </div>
                     </div>
@@ -508,10 +577,10 @@ export function ProductsInventoryView({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">
-                      Kategori
+                      Kategori Produk
                     </label>
                     <select
                       value={prodCategory}
@@ -520,32 +589,52 @@ export function ProductsInventoryView({
                       }
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
                     >
-                      <option value="Minuman">Minuman</option>
-                      <option value="Makanan">Makanan</option>
-                      <option value="Snack">Snack</option>
-                      <option value="Lainnya">Lainnya</option>
+                      {availableCategories.length === 0 ? (
+                        <option value="">
+                          -- Belum ada kategori (Ketik kategori manual di bawah) --
+                        </option>
+                      ) : (
+                        <>
+                          <option value="">-- Pilih Kategori --</option>
+                          {availableCategories.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </>
+                      )}
                     </select>
                   </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Ikon Visual Produk
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                    <label className="block text-[11px] font-bold text-slate-600">
+                      Tambah / Isi Kategori Manual Baru
                     </label>
-                    <select
-                      value={prodImage}
-                      onChange={(e) => setProdImage(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500"
-                    >
-                      <option value="coffee">Kopi / Cup</option>
-                      <option value="iced-tea">Es Teh / Minuman Segar</option>
-                      <option value="water">Air Mineral Botol</option>
-                      <option value="donut">Roti / Donat</option>
-                      <option value="noodles">Mie Goreng / Makanan</option>
-                      <option value="chips">Keripik / Snack</option>
-                      <option value="tea-bottle">Teh Botol</option>
-                      <option value="matcha">Matcha Latte</option>
-                      <option value="croissant">Croissant / Pastry</option>
-                      <option value="bag">Produk Umum / Lainnya</option>
-                    </select>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={manualCategoryInput}
+                        onChange={(e) => setManualCategoryInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddManualCategory();
+                          }
+                        }}
+                        placeholder="Ketik kategori baru (misal: Jasa, Sparepart, Pakaian, Minuman...)"
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-500 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddManualCategory}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs whitespace-nowrap transition shadow-xs"
+                      >
+                        + Tambah ke Opsi
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Setelah diketik dan klik <b>+ Tambah ke Opsi</b>, kategori otomatis masuk ke daftar dropdown di atas.
+                    </p>
                   </div>
                 </div>
 
